@@ -1,202 +1,106 @@
-Copyright &copy; 2019-2020 Kirk Rader
+# Hubitat MQTT Connection (Updated)
 
-> Licensed under the Apache License 2.0. See [LICENSE.txt](LICENSE.txt) for details.
+> [!NOTE]
+> Originally written by [Kirk Rader](https://github.com/parasaurolophus/hubitat-mqtt-connection), then archived in 2020, this fork significantly
+> updates the MQTT driver with the latest support in Hubitat, fixes and new drivers.
 
-> **Note:** development ceased since I no longer use [Hubitat][hubitat elevation]
-> in my automation set-up. As described below, this was only ever offered as a
-> coding example, in any case. I recommend <https://github.com/xAPPO/MQTT> for
-> a more production-ready wrapper for MQTT within Hubitat.
+Hubitat drivers that wrap `interfaces.mqtt` and expose publish and subscribe to Rule Machine.
 
-# Hubitat MQTT Connection
+This is a basic broker bridge, not a Homie or Home Assistant discovery app. The hub client is MQTT 3.1.1 only. It accepts `tcp://host:port` and `ssl://host:port`. It does not speak MQTT 5, WebSockets, or `mqtts://`. Bridge those brokers in Mosquitto or Node-RED.
 
-[Hubitat Elevation][] device drivers that wrap the internal [MQTT][] client
-interface.
+QoS 2 is allowed but rejected by AWS IoT, HiveMQ Cloud, Azure, and some other brokers. Use 0 or 1. Payloads stored on a device are truncated at 1024 characters. Binary payloads are not supported.
 
-- [mqtt-connection-driver.groovy][]
-- [mqtt-handler-driver.groovy][]
+Mosquitto 2.0 and newer disable anonymous listeners. Set a username unless the broker still allows anonymous access. Passwords and client certificates are stored in plain text on the hub.
 
-> Automatic device discovery using conventions like [homie][] for integration
-> with products like [openHAB][] or [Home Assistant][] are specifically not
-> supported. There is already an excellent client app under development, supports
-> such features (see <https://github.com/xAPPO/MQTT>). In all likelihood you will
-> be far happier with that app than trying to use these drivers other than as
-> example code and, maybe, inspiration for your own efforts.
+## Install
 
-## Motivation
+Hubitat 2.2.5 or newer. In Hubitat Package Manager, install from this URL after these files are on `main`:
 
-- Use Hubitat as part of a home monitoring and automation ecosystem built around MQTT messaging
+`https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/packageManifest.json`
 
-- Learn something about Hubitat driver development.
+Or import each raw file under Drivers Code:
 
-See <https://gitlab.com/kirkrader/nodered> for information on the
-particular home automation setup into which these custom Hubitat devices were
-designed to fit. In particular, note that the bulk of automation logic is
-actually implemented using [Node-RED][] using MQTT as the primary communications
-protocol for monitoring and control.
+- [mqtt-connection-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-connection-driver.groovy)
+- [mqtt-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-handler-driver.groovy)
+- [mqtt-switch-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-switch-handler-driver.groovy)
+- [mqtt-contact-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-contact-handler-driver.groovy)
+- [mqtt-motion-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-motion-handler-driver.groovy)
+- [mqtt-presence-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-presence-handler-driver.groovy)
+- [mqtt-temperature-handler-driver.groovy](https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-temperature-handler-driver.groovy)
 
-## Features
+The generic handler is enough for custom-attribute rules. Install the matching typed driver before creating that handler type. Existing devices keep the `jc21` namespace, so replacing the driver code updates them in place. Save Preferences on the connection device once so subscriptions are rebuilt from the child devices.
 
-- Publish messages to dynamically-specified MQTT topics with any values for
-  *quality of service* and *retain* using "run custom action" Rule Machine
-  actions.
-- Send device events on receipt of messages in dynamically-subscribed topics
-  which can be processed in Rule Machine "custom attribute" triggers and
-  actions.
+## Connection
 
-## Quick Start
-
-### Installation
-
-Follow the instructions at <https://docs.hubitat.com/index.php?title=How_to_Install_Custom_Drivers> to import the following URL's in the *Drivers Code* section of the Hubitat user interface:
-
-- <https://raw.githubusercontent.com/parasaurolophus/hubitat-mqtt-connection/master/mqtt-connection-driver.groovy>
-- <https://raw.githubusercontent.com/parasaurolophus/hubitat-mqtt-connection/master/mqtt-handler-driver.groovy>
-
-The result should be two new custom device drivers, *MQTT Connection* and *MQTT Handler*:
-
-![](images/drivers-code-list.png)
-
-See the information below before attempting to create any virtual devices from these drivers.f
-
-### Usage
-
-#### Create a *MQTT Connection* virtual device.
-
-1. Start creating a new virtual device
+Create a virtual device with type MQTT Connection. Set the broker URL, including the port, then Save Preferences. Wait until Current States shows `connection: connected`.
 
 ![](images/add-virtual-device.png)
 
----
-
-2. Give the device whatever name you like and select *MQTT Connection* as its type, then click the *New Device* button
-
 ![](images/new-device.png)
-
-#### Use the new virtual device's *Preferences* user interface to specify:
-
-- MQTT broker URL (including `tcp://` or `ssl://` prefix).
-
-- (Optional) user name and password if required by your broker.
-
-- Values for *Client Id* and *LWT* topic and message, or leave the default
-  values.
-
-- Click the *Save Preferences* button
 
 ![](images/mqtt-connection-preferences.png)
 
-- Wait until you see "connection: **connected**" appear in the *Current Status*
-  section of the device page and "connected: **true**" in the *State Variables*
-  section.
-
 ![](images/connected.png)
 
-- If you see error messages in the *Current Status* section or if "connected:
-  **connected**" fails to appear fairly quickly, double-check your broker settings
-  and try clicking the *Save Preferences* button again.
+The screenshot still shows the old `connected` state variable. That variable is gone. Use the `connection` attribute.
 
-#### Add a *MQTT Handler* device
+Preferences also cover last will and birth, clean session, TLS 1.1 or 1.2, a CA certificate, a client certificate plus private key, and `ignoreSSLIssues`. Leave certificate checking on unless the broker is private and its certificate cannot be validated. Last will defaults to retained `disconnected` on `hubitat/lwt`. On connect the driver publishes retained `connected` to that topic. Clear the birth message to skip it. Because a broker sends the last will only when a connection drops unexpectedly, the driver also publishes the last will message itself before `disconnect`, `reconnect`, or removing the device.
 
-- Enter your desired values for device name,
-MQTT topic and quality of service
+The generated client id is `hubitat-` plus 15 hex characters, within the 23-character limit some brokers enforce.
 
-- Click the *Add Handler* button
+`connect` attaches if the socket is down. `reconnect` and Refresh drop the socket and open it again. `disconnect` stops automatic reconnect, including after saving preferences or a hub reboot, until you run `connect`. A watchdog checks every 5 minutes for a connection that dropped without a status message.
+
+## Handlers
+
+On the connection device, run `addHandler`. Type is `generic`, `switch`, `contact`, `motion`, `presence`, or `temperature`. QoS above 2 is rejected. The same topic filter can feed more than one child. `+` matches one level and `#` matches the rest, and `#` must be last.
+
+`deleteHandler` and `replaceTopic` take the child name or its device network id. Do not delete a component child from the device list. Use `deleteHandler`.
 
 ![](images/add-handler.png)
 
-- Return to the *Device List* page and see that your new *MQTT Handler* device
-appears as a child of your *MQTT Connection* device
-
 ![](images/device-list.png)
 
-#### Manually publish
+Each delivered message sets:
 
-- Return to your *MQTT Connection* device page and use its *Publish* command to send a message on the topic you specified when you add a handler
+- `payload`, forced so a repeated value still generates an event
+- `receivedTopic`, the topic the broker delivered, as an event only when it changes
+- `timestamp`, the hub local time, also forced
+- `topic`, the subscription filter
+
+`payload` is the body, or the dotted JSON value when the child JSON key is set. A chatty topic should set a minimum interval, on the child or as the connection default. Messages inside the interval are dropped, except when a switch, contact, motion, or presence child changes state. Those always get through. Throttle and duplicate tracking is kept in memory, so it starts fresh after a hub reboot. Ignore duplicate payloads only when a repeated message should not trigger a rule. Save the child preferences after changing them. Until then, the connection defaults apply. Clearing a field and saving goes back to the default.
+
+Typed children also set the native attribute when the payload matches a comma-separated list. Matching ignores case.
+
+| Type | Attribute | Default match |
+| --- | --- | --- |
+| switch | `switch` `on` / `off` | `on,true,1,yes` / `off,false,0,no` |
+| contact | `contact` `open` / `closed` | `open,on,false` / `closed,off,true` |
+| motion | `motion` `active` / `inactive` | `active,on,true,1` / `inactive,off,false,0` |
+| presence | `presence` `present` / `not present` | `present,home,on,true,1` / `not present,away,off,false,0` |
+| temperature | `temperature` number | unit `F` or `C`, otherwise the hub scale |
+
+Contact maps `true` to closed to match Zigbee2MQTT, whose `contact` field is `true` when the door is shut. If your device sends `true` for open, swap the lists on the child. `1` and `0` are not mapped for contact because devices disagree on what they mean.
+
+A switch can publish from `on()` and `off()` when its command topic is set. Leave that blank for a read-only mirror. When the command topic is set and the publish fails, for example while disconnected, the switch keeps its current state. Use a different command topic than the status topic, usually with `/set` appended, so a rule that reacts to the switch does not publish back onto the topic that triggered it.
+
+## Rule Machine
+
+Publish with Run Custom Action. Choose capability Actuator, the MQTT Connection device, and `publish`. `retain` accepts `true`, `false`, `1`, `0`, `yes`, or `no`.
 
 ![](images/publish.png)
 
-- Go to your *MQTT Handler* child device page and see that it received the MQTT
-  topic and payload as the values of its *topic* and *payload* attributes as
-  shown in the *Current Status* area of the page
+![](images/mode-changed-rule.png)
 
-- Note that a *MQTT Handler* will also receive a new value for its *timestamp*
-  attribute each time a matching  message is delivered to it which can be used
-  in more advanced rule logic as described below
-
-![](images/my-handler.png)
-
-### Summary
-
-At this point, you have the ability to send any MQTT message you wish manually
-using the *MQTT Connection* device's *Publish* command and to create any number
-of *MQTT Handler* devices to receive whatever messages you like. In addition,
-these devices are designed to be compatible with the built-in *Rule Machine* app
-so that they can participate in automation flows.
-
-In particular, you can send any MQTT message you like from a *Rule Machine*
-"action" using its *Run custom action* feature to invoke your *MQTT Connection*
-device's `publish(topic, payload, qos, retain)` method. In addition, you can use
-*custom attribute* triggers and actions to make use of messages sent to your
-*MQTT Handler* devices.
-
-Here, for example, is a rule that sets the Hubitat *mode* to the payload of an
-incoming MQTT message:
+Trigger on a handler custom attribute, or on the native switch, contact, motion, presence, or temperature attribute. Use `timestamp` or `payload` when the same body must fire the rule again. `%value%` is the new attribute value.
 
 ![](images/set-mode-rule.png)
 
-The triggering event is a change to the *MQTT Handler* device's *payload*
-attribute. It then uses built-in RM actions to set the home / away mode based on
-that *payload*.
+![](images/my-handler.png)
 
-Conversely, here is a rule that sends a MQTT message each time the *mode*
-changes on the Hubitat:
-
-![](images/mode-changed-rule.png)
-
-The triggering event is any change to the home / away mode and the action is to
-forward the new values as the payload of MQTT message using RM's built-in *Run
-custom action* to invoke the `publish()` method of a *MQTT Connection* device.
-
-With those two RM rules, Hubitat *mode* is fully integrated into any MQTT based
-flows.
-
-> Note that you must choose the *Actuator* capability in order for your *MQTT
-> Connection* device to appear among the choices of devices whose custom action
-> you wish to invoke when authoring such a rule.
-
-## Theory of Operation
+## Flow
 
 ![](images/mqtt-flow.svg)
 
-Listening for MQTT messages on arbitrary topics works by maintaining a mapping
-between subscribed topics and *MQTT Handler* device id's as a state variable in
-*MQTT Connection*. When *MQTT Connection* receives a MQTT message, it looks up
-the particular *MQTT Handler* for the given topic and uses the associated device
-id to invoke its child device `sendEvent()` method. That causes the child device
-to update its custom `message` attribute with the payload of the incoming MQTT
-message. That, in turn, triggers any RM rules that monitor that device using a
-"custom attribute changed" condition. The actual payload can then be accessed in
-the rules actions using a "custom attribute action."
+The connection subscribes after `mqttClientStatus` reports success, then matches the delivered topic against each child's filter. Child topic and QoS are stored on the child, so a hub reboot can resubscribe without the old in-memory map. Reconnect uses `runIn` and backs off from 10 seconds to 60. It does not block the hub thread.
 
-The mapping between topics and *MQTT Handler* device id's is maintained
-dynamically as such devices are added and removed using the corresponding *MQTT
-Connection* custom commands. There are also *MQTT Connection* commands to change
-the subscribed topic for a *MQTT Handler* without having to delete and re-create
-a new one. This makes it easy to modify your topic nomenclature without having
-to recreate a bunch of RM rules.
-
-This, by the way, is why *MQTT Handler* instances are created as "component"
-devices of the *MQTT Connection* device -- it would be a mistake to alter or
-remove a *MQTT Handler* child other than through the corresponding *MQTT Connection* methods.
-This is also why there is really no point to creating *MQTT Handler* virtual
-devices on their own. Besides, *MQTT Handler* has almost no functionality of its
-own and would be pretty useless as a stand-alone device.
-
-[MQTT]: http://www.mqtt.org
-[Node-RED]: https://nodered.org
-[Hubitat Elevation]: https://hubitat.com
-[homie]: https://homieiot.github.io/specification/
-[openHAB]: https://www.openhab.org/
-[Home Assistant]: https://www.home-assistant.io/
-[mqtt-connection-driver.groovy]: https://raw.githubusercontent.com/parasaurolophus/hubitat-mqtt-connection/master/mqtt-connection-driver.groovy
-[mqtt-handler-driver.groovy]: https://raw.githubusercontent.com/parasaurolophus/hubitat-mqtt-connection/master/mqtt-handler-driver.groovy
+Saving preferences reconnects only when broker, credentials, last will, birth, or TLS settings change. Turning debug logging off does not drop the socket. Debug logging turns itself off after 30 minutes.

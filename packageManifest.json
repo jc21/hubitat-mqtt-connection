@@ -1,0 +1,61 @@
+{
+  "packageName": "Hubitat MQTT Connection (Updated)",
+  "minimumHEVersion": "2.2.5",
+  "author": "Kirk Rader and Jamie Curnow",
+  "version": "2.0.0",
+  "dateReleased": "2026-12-18",
+  "licenseFile": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/LICENSE.txt",
+  "documentationLink": "https://github.com/jc21/hubitat-mqtt-connection",
+  "releaseNotes": "Non-blocking reconnect, TLS options, wildcard topics, Rule Machine payload events, and typed handlers.\nRequires Hubitat 2.2.5 or newer. The hub client is MQTT 3.1.1 only.",
+  "drivers": [
+    {
+      "id": "d4914a93-81fe-4c1f-ac23-f31dcbd19d65",
+      "name": "MQTT Connection",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-connection-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "0878f706-9b65-47de-8e3c-397db985302c",
+      "name": "MQTT Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-handler-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "64dac5ea-e04f-419a-9a4a-89c5478d0521",
+      "name": "MQTT Switch Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-switch-handler-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "7dad0c23-62da-49e1-8464-8c58ae5dc286",
+      "name": "MQTT Contact Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-contact-handler-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "d138530c-763f-4b30-a968-7b93a8e0e72b",
+      "name": "MQTT Motion Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-motion-handler-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "6101186e-b28e-43c5-a0e6-c476205b59c4",
+      "name": "MQTT Presence Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-presence-handler-driver.groovy",
+      "required": true
+    },
+    {
+      "id": "ea732ec5-a720-43af-8602-41584eb9c7f3",
+      "name": "MQTT Temperature Handler",
+      "namespace": "jc21",
+      "location": "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-temperature-handler-driver.groovy",
+      "required": true
+    }
+  ]
+}

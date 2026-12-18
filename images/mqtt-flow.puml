@@ -30,7 +30,7 @@ note over connection, rm
 Hubitat
 end note
 
-connection -> connection: find handler for MQTT topic
+connection -> connection: match handler topic filter
 
 opt handler found
   connection -> handler: send event

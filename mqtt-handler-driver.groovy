@@ -1,55 +1,39 @@
 // Copyright (C) Kirk Rader 2019
-
-// See LICENSE.txt for licensing terms of this software.
-
-// Child device type used by MQTT Connection.
-
-// Installation:
-
-// Copy this file and mqtt-connection-driver.groovy as "New Drivers" in the user
-// driver area of the Hubitat UI.
-
-// Usage:
-
-// This device type is not designed to be used on its own. Devices of this type
-// are created as "component" devices of a MQTT Connection device using the
-// latter's Add Handler custom command. Once created, you can refer to the
-// "message" custom attribute of MQTT Handler devices in RM triggers and
-// actions.
+// Modified 2026. See LICENSE.txt for licensing terms of this software.
 
 metadata {
+  definition (
+    name: "MQTT Handler",
+    namespace: "jc21",
+    author: "Kirk Rader and Jamie Curnow",
+    singleThreaded: true,
+    importUrl: "https://raw.githubusercontent.com/jc21/hubitat-mqtt-connection/main/mqtt-handler-driver.groovy"
+  ) {
+    capability "Sensor"
 
-  definition (name: "MQTT Handler",
-              namespace: "parasaurolophus",
-              author: "Kirk Rader",
-              importUrl: "https://raw.githubusercontent.com/parasaurolophus/hubitat-mqtt-connection/master/mqtt-handler-driver.groovy") {
-
-    // Declare a capability that is compatible with RM
-    capability "Initialize"
-
-    // Payload of incoming message.
     attribute "payload", "STRING"
+    attribute "topic", "STRING"
+    attribute "receivedTopic", "STRING"
+    attribute "timestamp", "STRING"
+  }
 
+  preferences {
+    input name: "jsonKey", type: "text", title: "JSON key", description: "Optional dotted key. Extracted value becomes the payload.", required: false
+    input name: "minInterval", type: "number", title: "Minimum seconds between events", description: "Overrides the parent default after you save", required: false
+    input name: "ignoreDuplicates", type: "bool", title: "Ignore duplicate payloads", required: false
   }
 }
 
-// Standard driver life-cycle callback.
-def installed() {
+def installed() {}
 
-  initialize()
-
-}
-
-// Standard driver life-cycle callback.
 def updated() {
-
-  initialize()
-
+  persist("jsonKey")
+  persist("minInterval")
+  persist("ignoreDuplicates")
 }
 
-// Standard Initialize life-cycle command.
-def initialize() {
-
-  // nothing to do here
-
+def persist(String key) {
+  def value = settings?."${key}"
+  // Write "" for a cleared field so the parent falls back to its default instead of a stale value.
+  device.updateDataValue(key, value == null ? "" : value.toString())
 }
